@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "NewsReport": {
+      "title": "美食報導",
+      "description": "來自全球知名網站的美食新聞報導",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "報導標題" },
+        "description": { "type": "string", "description": "簡短描述" },
+        "content": { "type": "string", "description": "完整內容或摘要" },
+        "imageUrl": { "type": "string", "format": "uri", "description": "封面圖片位址" },
+        "sourceUrl": { "type": "string", "format": "uri", "description": "原始文章位址" },
+        "sourceName": { "type": "string", "description": "來源網站名稱（如 Eater, Michelin）" },
+        "country": { "type": "string", "description": "國家（US, FR, UK, JP 等）" },
+        "likesCount": { "type": "integer", "description": "總按讚數" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "建立時間" }
+      },
+      "required": ["title", "sourceName", "country", "createdAt"]
+    },
+    "Comment": {
+      "title": "使用者留言",
+      "description": "使用者對美食報導的意見回饋",
+      "type": "object",
+      "properties": {
+        "newsId": { "type": "string", "description": "所屬新聞 ID" },
+        "userId": { "type": "string", "description": "使用者 ID" },
+        "userName": { "type": "string", "description": "使用者暱稱" },
+        "content": { "type": "string", "description": "留言內容" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "建立時間" }
+      },
+      "required": ["newsId", "userId", "userName", "content", "createdAt"]
+    },
+    "Like": {
+      "title": "按讚記錄",
+      "description": "紀錄使用者與新聞之間的點讚關係",
+      "type": "object",
+      "properties": {
+        "newsId": { "type": "string", "description": "新聞 ID" },
+        "userId": { "type": "string", "description": "使用者 ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "建立時間" }
+      },
+      "required": ["newsId", "userId", "createdAt"]
+    },
+    "Recipe": {
+      "title": "食譜",
+      "description": "由 AI 生成的完整食譜資訊",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "ingredients": { "type": "array", "items": { "type": "string" } },
+        "instructions": { "type": "array", "items": { "type": "string" } },
+        "cookingTime": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "nutrition": {
+          "type": "object",
+          "properties": {
+            "calories": { "type": "string" },
+            "protein": { "type": "string" },
+            "fat": { "type": "string" },
+            "carbohydrates": { "type": "string" }
+          }
+        },
+        "savedAt": { "type": "string", "format": "date-time", "description": "收藏時間" }
+      },
+      "required": ["name", "ingredients", "instructions", "savedAt"]
+    }
+  },
+  "firestore": {
+    "/news/{newsId}": {
+      "schema": "NewsReport",
+      "description": "全球美食報導主集合"
+    },
+    "/news/{newsId}/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "美食報導的留言子集合"
+    },
+    "/likes/{likeId}": {
+      "schema": "Like",
+      "description": "點讚記錄集合（ID 格式為 newsId_userId）"
+    },
+    "/users/{userId}/favorites/{recipeId}": {
+      "schema": "Recipe",
+      "description": "使用者收藏的個人食譜庫"
+    }
+  }
+}

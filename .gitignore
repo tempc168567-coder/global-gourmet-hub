@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Firebase 敏感設定（含 API Key，不可上傳 GitHub）
+firebase-applet-config.json
+firebase-blueprint.json
+firestore.rules

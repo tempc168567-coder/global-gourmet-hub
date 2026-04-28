@@ -1,0 +1,103 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitive Definition
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    // Validation Blueprints
+    function isValidNews(data) {
+      return data.keys().hasAll(['title', 'description', 'content', 'imageUrl', 'sourceUrl', 'sourceName', 'country', 'likesCount', 'createdAt']) &&
+             data.keys().size() == 9 &&
+             data.title is string && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.content is string && data.content.size() <= 10000 &&
+             data.imageUrl is string && data.imageUrl.size() <= 500 &&
+             data.sourceUrl is string && data.sourceUrl.size() <= 500 &&
+             data.sourceName is string && data.sourceName.size() <= 100 &&
+             data.country is string && data.country.size() <= 50 &&
+             data.likesCount is int &&
+             data.createdAt is string; // Simplified for this demo, usually serverTimestamp
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['newsId', 'userId', 'userName', 'content', 'createdAt']) &&
+             data.keys().size() == 5 &&
+             data.newsId is string && isValidId(data.newsId) &&
+             data.userId == request.auth.uid &&
+             data.userName is string && data.userName.size() <= 100 &&
+             data.content is string && data.content.size() <= 2000;
+    }
+
+    function isValidLike(data, newsId) {
+      return data.keys().hasAll(['newsId', 'userId', 'createdAt']) &&
+             data.keys().size() == 3 &&
+             data.newsId == newsId &&
+             data.userId == request.auth.uid;
+    }
+
+    function isValidRecipe(data) {
+      return data.keys().hasAll(['name', 'ingredients', 'instructions', 'savedAt']) &&
+             data.name is string && data.name.size() <= 200 &&
+             data.ingredients is list &&
+             data.instructions is list &&
+             data.savedAt is string;
+    }
+
+    // 美食報導規則
+    match /news/{newsId} {
+      allow list: if true; // Public news feed
+      allow get: if isValidId(newsId);
+      
+      allow create: if isSignedIn() && isValidNews(incoming());
+      
+      allow update: if (
+        isSignedIn() && 
+        isValidNews(incoming()) && (
+          // Action: Update Likes
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) &&
+           (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1))
+        )
+      );
+    }
+
+    // 留言規則
+    match /news/{newsId}/comments/{commentId} {
+      allow list: if isValidId(newsId);
+      allow get: if isValidId(newsId) && isValidId(commentId);
+      
+      allow create: if isSignedIn() && 
+                      isValidComment(incoming()) &&
+                      incoming().newsId == newsId &&
+                      get(/databases/$(database)/documents/news/$(newsId)).exists();
+                      
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // 按讚規則（使用 newsId_userId 作為 ID）
+    match /likes/{likeId} {
+      allow get: if isSignedIn() && (likeId == resource.data.newsId + '_' + request.auth.uid);
+      
+      allow create: if isSignedIn() && 
+                      isValidLike(incoming(), incoming().newsId) &&
+                      likeId == incoming().newsId + '_' + request.auth.uid &&
+                      get(/databases/$(database)/documents/news/$(incoming().newsId)).exists();
+                      
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // 使用者收藏食譜
+    match /users/{userId}/favorites/{recipeId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidRecipe(incoming());
+      allow delete: if isSignedIn() && request.auth.uid == userId;
+    }
+  }
+}
